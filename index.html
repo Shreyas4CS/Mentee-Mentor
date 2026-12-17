@@ -1560,14 +1560,19 @@ footer.foot{background:radial-gradient(80% 120% at 50% 0%,#2A1E6E 0%,#120E2E 70%
 body{overflow-x:visible}
 .nav,.topbar{position:sticky;top:0;z-index:60}
 
-/* ---------- Presenting screen: the slide area scrolls (no shrink-to-fit, no "+N more") ---------- */
-.pv-stage{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.28) transparent}
-.pv-stage::-webkit-scrollbar{width:10px}
-.pv-stage::-webkit-scrollbar-thumb{background:rgba(0,0,0,.28);border-radius:10px}
-.pv .stage-anim{min-height:min-content}
-/* lists show every entry at full height; the slide area scrolls to reach them */
-.pv .ff-board,.pv .qa-list,.pv .oe,.pv .fl-list,.pv .fm-scroll{flex:none;max-height:none;overflow:visible}
+/* ---------- Presenting screen: the slide fits the screen (no page scroll); long lists scroll inside themselves ---------- */
+.pv-stage{overflow:hidden}
+.pv .stage-anim{overflow:hidden;min-height:0}
+.pv .stage-anim>.res{flex:1 1 auto;min-height:0}
+.pv .ff-board,.pv .qa-list,.pv .oe,.pv .fl-list,.pv .fm-scroll{flex:0 1 auto;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.28) transparent}
+.pv .ff-board::-webkit-scrollbar,.pv .qa-list::-webkit-scrollbar,.pv .oe::-webkit-scrollbar,.pv .fl-list::-webkit-scrollbar,.pv .fm-scroll::-webkit-scrollbar{width:8px}
+.pv .ff-board::-webkit-scrollbar-thumb,.pv .qa-list::-webkit-scrollbar-thumb,.pv .oe::-webkit-scrollbar-thumb,.pv .fl-list::-webkit-scrollbar-thumb,.pv .fm-scroll::-webkit-scrollbar-thumb{background:rgba(0,0,0,.28);border-radius:8px}
 @media (min-width:1100px){.pv .ff-board:has(>:nth-child(9)),.pv .qa-list:has(>:nth-child(7)),.pv .fl-list:has(>:nth-child(7)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;align-content:start;width:100%}}
+/* the "Fingers ready?" intro takes less height so the options fit */
+.pv .ff-state{padding:clamp(4px,1.4vh,24px) 10px}
+.pv .ff-state .em{font-size:clamp(34px,7vh,72px);margin-bottom:clamp(2px,.6vh,8px)}
+.pv .ff-state h2{font-size:clamp(24px,min(4vw,5.4vh),48px);margin-bottom:clamp(2px,.6vh,8px)}
+.pv .ff-state p{font-size:clamp(14px,1.9vh,17px)}
 .pv .oe{columns:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px;align-content:start;align-items:start}
 .pv .oe-card{margin:0}
 .pv .sc-para,.pv .tx-card,.pv .tx-slide .tx-card,.pv .sc-look .sc-para{overflow:auto}
@@ -2116,6 +2121,21 @@ function setNum(el, v) { if (!el) return; if (el.textContent !== String(v)) { el
 // Presenting opens in full screen (must start from a click); leaving the presenting screen leaves it
 function enterFull() { try { const el = document.documentElement; if (document.fullscreenElement || !el.requestFullscreen) return; const r = el.requestFullscreen(); if (r && r.catch) r.catch(() => {}); } catch {} }
 function leaveFull() { try { if (!document.fullscreenElement || !document.exitFullscreen) return; const r = document.exitFullscreen(); if (r && r.catch) r.catch(() => {}); } catch {} }
+let fitObs = null;
+// Presenting screen: shrink the slide until it fits (lists scroll inside themselves instead)
+function watchFit(stage) {
+  if (fitObs) fitObs.forEach(o => o.disconnect());
+  let raf = 0;
+  const fit = () => { raf = 0; const a = stage.firstElementChild; if (!a) return;
+    a.style.zoom = ''; let z = 1;
+    for (let k = 0; k < 5; k++) { const ch = a.clientHeight, sh = a.scrollHeight; if (!ch || sh <= ch + 1) break; z = Math.max(0.5, z * ch / sh); a.style.zoom = z.toFixed(4); if (z <= 0.5) break; } };
+  const ask = () => { if (!raf) raf = requestAnimationFrame(fit); };
+  const mo = new MutationObserver(ask); mo.observe(stage, { childList: true, subtree: true, characterData: true });
+  const ro = new ResizeObserver(ask); ro.observe(stage);
+  stage.addEventListener('load', ask, true);
+  fitObs = [mo, ro]; ask();
+  return () => { mo.disconnect(); ro.disconnect(); stage.removeEventListener('load', ask, true); fitObs = null; };
+}
 function confirmBox(title, text, okLabel = 'Confirm', danger = true) {
   return new Promise(res => {
     const m = modal(`<h3>${esc(title)}</h3><p class="sub">${esc(text)}</p>
@@ -3517,6 +3537,7 @@ function viewPresent(code) {
         <div class="pv-count"><span class="dot-live"></span><b id="cnt">0</b> responses</div></div>
       <div class="pv-stage" id="stage"></div>
       <div class="pv-bar" id="bar"></div></div>`;
+    cleanups.push(watchFit($('#stage')));
     bindHome();
     if (!qrDone && window.QRCode) { try { new QRCode($('#qr'), { text: joinUrl, width: 128, height: 128, colorDark: '#1C1736' }); qrDone = true; } catch {} }
     if (!window.QRCode) $('#qr').remove(); else $('#qr').onclick = bigQR;
