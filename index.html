@@ -1560,24 +1560,17 @@ footer.foot{background:radial-gradient(80% 120% at 50% 0%,#2A1E6E 0%,#120E2E 70%
 body{overflow-x:visible}
 .nav,.topbar{position:sticky;top:0;z-index:60}
 
-/* ---------- Presenting screen: nothing scrolls, the slide is shrunk to fit instead ---------- */
-.pv-stage{overflow:hidden}
-.pv .stage-anim{overflow:hidden;min-height:0}
-.pv .stage-anim>.res{flex:1 1 auto;min-height:0}
-/* long lists fill the space that is left (two columns when there are many) and show "+N more" instead of scrolling */
-.pv .ff-board,.pv .qa-list,.pv .oe,.pv .fl-list,.pv .fm-scroll{flex:0 1 auto;min-height:0;max-height:none;overflow:hidden;position:relative}
-/* leaderboards (per question and final) always list everyone and scroll instead of "+N more" */
-.pv .ff-board,.pv .fl-list{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;-webkit-mask:none;mask:none}
-.pv .ff-board::-webkit-scrollbar,.pv .fl-list::-webkit-scrollbar{display:block;width:8px}
-.pv .ff-board::-webkit-scrollbar-thumb,.pv .fl-list::-webkit-scrollbar-thumb{background:rgba(0,0,0,.25);border-radius:8px}
-.pv .ff-board:has(>:nth-child(9)),.pv .qa-list:has(>:nth-child(7)),.pv .fl-list:has(>:nth-child(7)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;align-content:start;width:100%}
-.pv .oe{columns:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;align-content:start;align-items:start}
+/* ---------- Presenting screen: the slide area scrolls (no shrink-to-fit, no "+N more") ---------- */
+.pv-stage{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.28) transparent}
+.pv-stage::-webkit-scrollbar{width:10px}
+.pv-stage::-webkit-scrollbar-thumb{background:rgba(0,0,0,.28);border-radius:10px}
+.pv .stage-anim{min-height:min-content}
+/* lists show every entry at full height; the slide area scrolls to reach them */
+.pv .ff-board,.pv .qa-list,.pv .oe,.pv .fl-list,.pv .fm-scroll{flex:none;max-height:none;overflow:visible}
+@media (min-width:1100px){.pv .ff-board:has(>:nth-child(9)),.pv .qa-list:has(>:nth-child(7)),.pv .fl-list:has(>:nth-child(7)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;align-content:start;width:100%}}
+.pv .oe{columns:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px;align-content:start;align-items:start}
 .pv .oe-card{margin:0}
-.pv .res>[data-more]:not([data-more=""]){-webkit-mask:linear-gradient(#000 calc(100% - 90px),transparent);mask:linear-gradient(#000 calc(100% - 90px),transparent)}
-.pv .res[data-more]:not([data-more=""])::after{content:attr(data-more);position:absolute;left:50%;bottom:6px;transform:translateX(-50%);z-index:3;padding:7px 16px;border-radius:999px;background:var(--ink);color:#fff;font-weight:700;font-size:14px;white-space:nowrap;box-shadow:0 10px 24px -12px rgba(0,0,0,.5);animation:rise .5s var(--ease) both}
-.pv .sc-para,.pv .tx-card,.pv .tx-slide .tx-card,.pv .sc-look .sc-para{overflow:hidden}
-.pv,.pv *{scrollbar-width:none}
-.pv ::-webkit-scrollbar{display:none}
+.pv .sc-para,.pv .tx-card,.pv .tx-slide .tx-card,.pv .sc-look .sc-para{overflow:auto}
 .pv .wel::before{top:46%}
 
 /* ---------- Phones: the big title always fits inside the mentee card ---------- */
@@ -1979,10 +1972,26 @@ body,body:not(#x){padding:0}
 .nav.scrolled,.topbar{box-shadow:0 14px 24px -18px rgba(0,0,0,.7)!important}
 
 .pv{--fade:var(--panel)}
-.pv .res[data-more]:not([data-more=""])::after{background:var(--ink);color:var(--lime);font-weight:600}
 .aud .aud-card .wel-app{font-size:clamp(22px,12.5cqi,58px)}
 .aud .aud-card .wel-by::before,.aud .aud-card .wel-by::after{margin:0 7px 2px}
 .join-card h1{line-height:1.25}
+/* ---------- Presenting screen on smaller screens ---------- */
+@media (max-width:1000px){
+  .pv-top{gap:10px}
+  .join-banner{flex-wrap:wrap;font-size:14px}
+  .ff-row{grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) 70px 28px;gap:10px}
+}
+@media (max-width:700px){
+  #app>.pv{height:100dvh}
+  .pv-top{padding:10px 12px}
+  .join-banner{gap:8px;font-size:13px}.join-banner .codebig{font-size:22px}
+  .pv-stage{padding:16px 12px 10px}
+  .pv-stage .q-title{font-size:clamp(22px,6.4vw,34px)}
+  .ff-row{grid-template-columns:34px minmax(0,1fr) 58px 22px;gap:6px 8px;padding:10px}
+  .ff-ans{grid-row:2;grid-column:2/-1;font-size:14px}
+  .fl-row{grid-template-columns:26px 32px minmax(0,1fr) 64px;gap:8px;padding:8px 10px}.fl-row .fl-meta{display:none}
+  .pv-bar{gap:6px;padding:8px}.pv-bar .group{flex-wrap:wrap;justify-content:center}
+}
 </style>
 </head>
 <body>
@@ -2107,22 +2116,6 @@ function setNum(el, v) { if (!el) return; if (el.textContent !== String(v)) { el
 // Presenting opens in full screen (must start from a click); leaving the presenting screen leaves it
 function enterFull() { try { const el = document.documentElement; if (document.fullscreenElement || !el.requestFullscreen) return; const r = el.requestFullscreen(); if (r && r.catch) r.catch(() => {}); } catch {} }
 function leaveFull() { try { if (!document.fullscreenElement || !document.exitFullscreen) return; const r = document.exitFullscreen(); if (r && r.catch) r.catch(() => {}); } catch {} }
-let fitObs = null;
-function watchFit(stage) {
-  if (fitObs) fitObs.forEach(o => o.disconnect());
-  let raf = 0;
-  const fit = () => { raf = 0; const a = stage.firstElementChild; if (!a) return;
-    a.style.zoom = ''; let z = 1;
-    for (let k = 0; k < 4; k++) { const ch = a.clientHeight, sh = a.scrollHeight; if (!ch || sh <= ch + 1) break; z = Math.max(0.6, z * ch / sh); a.style.zoom = z.toFixed(4); if (z <= 0.6) break; }
-    // lists that still do not fit show how many entries are hidden
-    $$('.qa-list,.oe', stage).forEach(l => { const lb = l.getBoundingClientRect().bottom + 1; let n = 0; for (const c of l.children) if (c.getBoundingClientRect().bottom > lb) n++; const t = n ? '+' + n + ' more' : ''; for (const x of [l, l.parentElement]) if (x && x.dataset.more !== t) x.dataset.more = t; }); };
-  const ask = () => { if (!raf) raf = requestAnimationFrame(fit); };
-  const mo = new MutationObserver(ask); mo.observe(stage, { childList: true, subtree: true, characterData: true });
-  const ro = new ResizeObserver(ask); ro.observe(stage);
-  stage.addEventListener('load', ask, true);
-  fitObs = [mo, ro]; ask();
-  return () => { mo.disconnect(); ro.disconnect(); stage.removeEventListener('load', ask, true); fitObs = null; };
-}
 function confirmBox(title, text, okLabel = 'Confirm', danger = true) {
   return new Promise(res => {
     const m = modal(`<h3>${esc(title)}</h3><p class="sub">${esc(text)}</p>
@@ -3524,7 +3517,6 @@ function viewPresent(code) {
         <div class="pv-count"><span class="dot-live"></span><b id="cnt">0</b> responses</div></div>
       <div class="pv-stage" id="stage"></div>
       <div class="pv-bar" id="bar"></div></div>`;
-    cleanups.push(watchFit($('#stage')));
     bindHome();
     if (!qrDone && window.QRCode) { try { new QRCode($('#qr'), { text: joinUrl, width: 128, height: 128, colorDark: '#1C1736' }); qrDone = true; } catch {} }
     if (!window.QRCode) $('#qr').remove(); else $('#qr').onclick = bigQR;
