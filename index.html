@@ -1566,6 +1566,10 @@ body{overflow-x:visible}
 .pv .stage-anim>.res{flex:1 1 auto;min-height:0}
 /* long lists fill the space that is left (two columns when there are many) and show "+N more" instead of scrolling */
 .pv .ff-board,.pv .qa-list,.pv .oe,.pv .fl-list,.pv .fm-scroll{flex:0 1 auto;min-height:0;max-height:none;overflow:hidden;position:relative}
+/* leaderboards (per question and final) always list everyone and scroll instead of "+N more" */
+.pv .ff-board,.pv .fl-list{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;-webkit-mask:none;mask:none}
+.pv .ff-board::-webkit-scrollbar,.pv .fl-list::-webkit-scrollbar{display:block;width:8px}
+.pv .ff-board::-webkit-scrollbar-thumb,.pv .fl-list::-webkit-scrollbar-thumb{background:rgba(0,0,0,.25);border-radius:8px}
 .pv .ff-board:has(>:nth-child(9)),.pv .qa-list:has(>:nth-child(7)),.pv .fl-list:has(>:nth-child(7)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;align-content:start;width:100%}
 .pv .oe{columns:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;align-content:start;align-items:start}
 .pv .oe-card{margin:0}
@@ -2111,7 +2115,7 @@ function watchFit(stage) {
     a.style.zoom = ''; let z = 1;
     for (let k = 0; k < 4; k++) { const ch = a.clientHeight, sh = a.scrollHeight; if (!ch || sh <= ch + 1) break; z = Math.max(0.6, z * ch / sh); a.style.zoom = z.toFixed(4); if (z <= 0.6) break; }
     // lists that still do not fit show how many entries are hidden
-    $$('.ff-board,.qa-list,.oe,.fl-list', stage).forEach(l => { const lb = l.getBoundingClientRect().bottom + 1; let n = 0; for (const c of l.children) if (c.getBoundingClientRect().bottom > lb) n++; const t = n ? '+' + n + ' more' : ''; for (const x of [l, l.parentElement]) if (x && x.dataset.more !== t) x.dataset.more = t; }); };
+    $$('.qa-list,.oe', stage).forEach(l => { const lb = l.getBoundingClientRect().bottom + 1; let n = 0; for (const c of l.children) if (c.getBoundingClientRect().bottom > lb) n++; const t = n ? '+' + n + ' more' : ''; for (const x of [l, l.parentElement]) if (x && x.dataset.more !== t) x.dataset.more = t; }); };
   const ask = () => { if (!raf) raf = requestAnimationFrame(fit); };
   const mo = new MutationObserver(ask); mo.observe(stage, { childList: true, subtree: true, characterData: true });
   const ro = new ResizeObserver(ask); ro.observe(stage);
@@ -2976,7 +2980,7 @@ function scoreBoard(p, all) {
     .sort((a, b) => b.pts - a.pts || a.ms - b.ms || a.name.localeCompare(b.name));
   return { list, total: qs.length * POINTS_PER_Q, asked: qs.filter(s => ((p.fffState || {})[s.id] || {}).start).length, count: qs.length };
 }
-function finalBoardHTML(sb, { me = null, max = 50 } = {}) {
+function finalBoardHTML(sb, { me = null, max = Infinity } = {}) {
   if (!sb.list.length) return emptyRes('🏆', 'No points yet. Run a Fastest Fingers First or Scenario question with a correct answer to start scoring.');
   const L = sb.list, pod = [L[1], L[0], L[2]];
   const podium = `<div class="podium">${pod.map((r, k) => r ? `<div class="pod pod${[2, 1, 3][k]} ${me && r.voter === me ? 'me' : ''}" style="animation-delay:${[0.35, 0.7, 0.15][k]}s">
@@ -2987,7 +2991,7 @@ function finalBoardHTML(sb, { me = null, max = 50 } = {}) {
       <div class="fl-meta">${r.correct}/${sb.asked} correct${r.correct ? ' · ' + (r.ms / 1000).toFixed(1) + 's' : ''}</div><div class="fl-pts"><b>${r.pts}</b> pts</div></div>`).join('');
   return podium + (rest ? `<div class="fl-list">${rest}</div>` : '');
 }
-function fffBoard(s, ranked, { me = null, max = 100 } = {}) {
+function fffBoard(s, ranked, { me = null, max = Infinity } = {}) {
   if (!ranked.length) return emptyRes('⏱️', 'Nobody answered in time');
   const hasKey = ranked.some(r => r.ok !== null);
   const win = hasKey ? ranked.find(r => r.ok) : ranked[0];
@@ -3883,7 +3887,7 @@ function viewAudience(rawCode) {
       const sb = scoreBoard(p, all), idx = sb.list.findIndex(r => r.voter === vid), me = sb.list[idx];
       $('#flMe').innerHTML = me ? `<div class="ff-me">You finished<b>#${idx + 1}${idx < 3 ? ' ' + ['🥇', '🥈', '🥉'][idx] : ''}</b><span class="muted" style="font-weight:800">${me.pts} points · ${me.correct} of ${sb.asked} correct</span></div>`
         : `<div class="ff-me" style="font-weight:800;color:var(--muted)">You didn't score in the quiz rounds this time.</div>`;
-      el.innerHTML = finalBoardHTML(sb, { me: vid, max: 10 });
+      el.innerHTML = finalBoardHTML(sb, { me: vid });
       if (!cheered && me && idx < 3) { cheered = true; confetti(); }
     });
   }
@@ -3940,7 +3944,7 @@ function viewAudience(rawCode) {
           <span class="muted" style="font-weight:800">${esc(fffAnswer(s, me.data))}${me.ms !== null ? ' · ' + (me.ms / 1000).toFixed(2) + 's' : ''}${me.ok === true ? ` · ✓ correct · <b style="color:var(--mint)">+${POINTS_PER_Q} points</b>` : me.ok === false ? ' · ✗ wrong · +0 points' : ''}</span></div>`
         : `<div class="ff-me" style="font-weight:800;color:var(--muted)">You didn't answer this round in time ⏰</div>`}
         ${ct ? `<div style="text-align:center"><span class="ff-correct">✓ ${esc(ct)}</span></div>` : ''}
-        <h4 style="margin:4px 0 10px;font-size:18px">🏆 Leaderboard</h4>${fffBoard(s, ranked, { me: vid, max: 10 })}`;
+        <h4 style="margin:4px 0 10px;font-size:18px">🏆 Leaderboard</h4>${fffBoard(s, ranked, { me: vid })}`;
     });
   }
 
